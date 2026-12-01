@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AutoVision AI - Live Vehicle Tracking and Speed Analysis Dashboard. Powered by YOLOv8 and DeepSORT.">
+    <title>AutoVision AI - Smart Speed Detection</title>
+
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            /* Dark Mode colors (Default) */
+            --bg-gradient: linear-gradient(135deg, #070913 0%, #0f132a 100%);
+            --card-bg: rgba(22, 28, 45, 0.45);
+            --card-border: rgba(255, 255, 255, 0.07);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --primary: #4f46e5;
+            --primary-glow: rgba(79, 70, 229, 0.3);
+            --success: #10b981;
+            --success-glow: rgba(16, 185, 129, 0.2);
+            --danger: #ef4444;
+            --danger-glow: rgba(239, 68, 68, 0.2);
+            --info: #06b6d4;
+            --header-bg: rgba(10, 12, 22, 0.7);
+            --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        [data-theme="light"] {
+            /* Light Mode colors */
+            --bg-gradient: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            --card-bg: rgba(255, 255, 255, 0.7);
+            --card-border: rgba(15, 23, 42, 0.08);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #4f46e5;
+            --primary-glow: rgba(79, 70, 229, 0.15);
+            --success: #059669;
+            --success-glow: rgba(5, 150, 105, 0.15);
+            --danger: #dc2626;
+            --danger-glow: rgba(220, 38, 38, 0.15);
+            --info: #0891b2;
+            --header-bg: rgba(255, 255, 255, 0.8);
+            --shadow: 0 8px 32px 0 rgba(148, 163, 184, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.4s ease, color 0.4s ease;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism utility */
+        .glass {
+            background: var(--card-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* Header Style */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: var(--header-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--card-border);
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            font-size: 28px;
+            animation: pulse-glow 2s infinite ease-in-out;
+        }
+
+        .logo-title {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 800;
+            font-size: 22px;
+            letter-spacing: -0.5px;
+            background: linear-gradient(90deg, #6366f1 0%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: rgba(255,255,255,0.05);
+            padding: 6px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--card-border);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--success);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 10px var(--success);
+            animation: pulse-dot 1.5s infinite;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .live-clock {
+            font-family: monospace;
+            font-size: 15px;
+            color: var(--text-muted);
+            background: rgba(0,0,0,0.15);
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 0 15px var(--primary-glow);
+            border-color: var(--primary);
+        }
+
+        .btn-theme {
+            padding: 8px;
+            border-radius: 50%;
+            width: 38px;
+            height: 38px;
+            justify-content: center;
+        }
+
+        /* Layout Grid */
+        .dashboard-container {
+            max-width: 1600px;
+            margin: 24px auto;
+            padding: 0 24px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            flex-grow: 1;
+        }
+
+        /* Stat Card */
+        .stat-card {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 120px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        .stat-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        .stat-value {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 800;
+            font-size: 32px;
+            margin-top: 8px;
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .stat-unit {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .stat-footer {
+            font-size: 12px;
+            margin-top: 8px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Specific accent colors for stat cards */
+        .total-card { --accent-glow: var(--primary); }
+        .speed-card { --accent-glow: var(--info); }
+        .status-card { --accent-glow: var(--success); }
+        .overspeed-card { --accent-glow: var(--danger); }
+
+        .badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-danger {
+            background: var(--danger-glow);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .badge-success {
+            background: var(--success-glow);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        /* Large Grid Sections */
+        .col-span-3 {
+            grid-column: span 3;
+        }
+
+        .col-span-2 {
+            grid-column: span 2;
+        }
+
+        .col-span-1 {
+            grid-column: span 1;
+        }
+
+        .panel-card {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-title {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 700;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Camera Feed Container */
+        .video-container {
+            width: 100%;
+            position: relative;
+            aspect-ratio: 4/3;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #000;
+            border: 1px solid var(--card-border);
+        }
+
+        .video-feed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .feed-overlay {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            right: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Table Style */
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 8px;
+        }
+
+        th {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            padding: 10px 16px;
+            text-align: left;
+        }
+
+        td {
+            padding: 14px 16px;
+            background: rgba(255, 255, 255, 0.02);
+            border-top: 1px solid var(--card-border);
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        tr td:first-child {
+            border-left: 1px solid var(--card-border);
+            border-radius: 10px 0 0 10px;
+        }
+
+        tr td:last-child {
+            border-right: 1px solid var(--card-border);
+            border-radius: 0 10px 10px 0;
+        }
+
+        tbody tr {
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        tbody tr:hover td {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        [data-theme="light"] td {
+            background: rgba(0, 0, 0, 0.015);
+        }
+        [data-theme="light"] tbody tr:hover td {
+            background: rgba(0, 0, 0, 0.03);
+        }
+
+        /* Footer styling */
+        footer {
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            font-size: 13px;
+            margin-top: auto;
+            border-top: 1px solid var(--card-border);
+            background: rgba(0,0,0,0.05);
+        }
+
+        /* Animations */
+        @keyframes pulse-glow {
+            0%, 100% { filter: drop-shadow(0 0 2px var(--primary)); }
+            50% { filter: drop-shadow(0 0 12px #a855f7); }
+        }
+
+        @keyframes pulse-dot {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* Responsiveness */
+        @media (max-width: 1200px) {
+            .dashboard-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .col-span-3, .col-span-2 {
+                grid-column: span 2;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-container {
+                grid-template-columns: 1fr;
+                padding: 0 12px;
+            }
+            .col-span-3, .col-span-2, .col-span-1 {
+                grid-column: span 1;
+            }
+            header {
+                flex-direction: column;
+                gap: 12px;
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body data-theme="dark">
+
+    <header>
+        <div class="header-logo">
+            <span class="logo-icon">🚗</span>
+            <div class="logo-title">AutoVision AI</div>
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>Active Live Tracker</span>
+            </div>
+        </div>
+        <div class="header-controls">
+            <div class="live-clock" id="liveClock">00:00:00 AM</div>
+            <button class="btn" id="exportBtn" onclick="exportData()">
+                📥 Export Log
+            </button>
+            <button class="btn btn-theme" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle Light/Dark Theme">
+                🌙
+            </button>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+
+        <!-- STATS CARD: TOTAL -->
+        <div class="glass stat-card total-card">
+            <span class="stat-title">Total Vehicles Logged</span>
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-footer">
+                <span>All tracked classes</span>
+            </div>
+        </div>
+
+        <!-- STATS CARD: LATEST VEHICLE -->
+        <div class="glass stat-card speed-card">
+            <span class="stat-title">Latest Class Identified</span>
+            <div class="stat-value" id="statVehicle" style="font-size: 26px;">None</div>
+            <div class="stat-footer">
+                <span>YOLOv8 Detection</span>
+            </div>
+        </div>
+
+        <!-- STATS CARD: LATEST SPEED -->
+        <div class="glass stat-card status-card" id="latestSpeedCard">
+            <span class="stat-title">Latest Velocity</span>
+            <div class="stat-value">
+                <span id="statSpeed">0</span>
+                <span class="stat-unit">km/h</span>
+            </div>
+            <div class="stat-footer" id="speedStatusBadge">
+                <span class="badge badge-success">Normal</span>
+            </div>
+        </div>
+
+        <!-- STATS CARD: OVERSPEED COUNT -->
+        <div class="glass stat-card overspeed-card">
+            <span class="stat-title">Overspeed Detections</span>
+            <div class="stat-value" id="statOverspeed" style="color: var(--danger);">0</div>
+            <div class="stat-footer">
+                <span>Speed Limit: &gt; 20 km/h</span>
+            </div>
+        </div>
+
+        <!-- CAMERA FEED -->
+        <div class="glass panel-card col-span-2">
+            <div class="panel-header">
+                <h2 class="panel-title">📹 Camera Stream</h2>
+                <div class="badge badge-success" id="streamBadge" style="display: flex; align-items: center; gap: 4px;">
+                    <span class="status-dot" style="animation-duration: 1s;"></span> Live
+                </div>
+            </div>
+            <div class="video-container">
+                <img src="/video_feed" alt="Live Camera Video Stream Feed" class="video-feed" onerror="this.src='https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=640&q=80'">
+                <div class="feed-overlay">
+                    <span>Source: Camera / Simulator</span>
+                    <span id="overlayResolution">FPS: ~30 | 640x480</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- LIVE CHARTS -->
+        <div class="glass panel-card col-span-2">
+            <div class="panel-header">
+                <h2 class="panel-title">📈 Speed Velocity Trend</h2>
+            </div>
+            <div style="position: relative; width: 100%; flex-grow: 1; min-height: 250px;">
+                <canvas id="speedTrendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- PIE CHART -->
+        <div class="glass panel-card col-span-1">
+            <div class="panel-header">
+                <h2 class="panel-title">📊 Class Balance</h2>
+            </div>
+            <div style="position: relative; width: 100%; height: 220px; display: flex; justify-content: center; align-items: center;">
+                <canvas id="ratioChart"></canvas>
+            </div>
+        </div>
+
+        <!-- DETECTION TABLE LOG -->
+        <div class="glass panel-card col-span-3">
+            <div class="panel-header">
+                <h2 class="panel-title">📋 Real-Time Detection Logs</h2>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Vehicle Type</th>
+                            <th>Recorded Speed</th>
+                            <th>Analysis Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logTableBody">
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-muted); font-style: italic;">
+                                Waiting for incoming detections...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <footer>
+        🚗 AutoVision AI Desktop Application • Built with FastAPI, DeepSORT, and PyWebView
+    </footer>
+
+    <script>
+        // Global variables for Theme
+        const body = document.body;
+        const themeToggleBtn = document.getElementById("themeToggle");
+
+        function toggleTheme() {
+            if (body.getAttribute("data-theme") === "dark") {
+                body.setAttribute("data-theme", "light");
+                themeToggleBtn.innerText = "☀️";
+            } else {
+                body.setAttribute("data-theme", "dark");
+                themeToggleBtn.innerText = "🌙";
+            }
+        }
+
+        // Live clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById("liveClock").innerText = now.toLocaleTimeString();
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Chart.js Instances
+        let speedChart = null;
+        let ratioChart = null;
+
+        // Initialize Charts
+        function initCharts() {
+            const speedCtx = document.getElementById('speedTrendChart').getContext('2d');
+            speedChart = new Chart(speedCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Vehicle Speed (km/h)',
+                        data: [],
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.15)',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#818cf8',
+                        pointBorderColor: '#ffffff',
+                        pointRadius: 4,
+                        tension: 0.35,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#9ca3af', font: { family: 'Inter' } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: '#9ca3af', font: { family: 'Inter' } }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            const ratioCtx = document.getElementById('ratioChart').getContext('2d');
+            ratioChart = new Chart(ratioCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Normal', 'Overspeed'],
+                    datasets: [{
+                        data: [0, 0],
+                        backgroundColor: ['#10b981', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#9ca3af',
+                                font: { family: 'Inter', size: 12 }
+                            }
+                        }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        // Fetch logs and stats from the server API
+        async function fetchStats() {
+            try {
+                const response = await fetch('/stats');
+                if (!response.ok) return;
+                const data = await response.json();
+
+                // Update Stats elements
+                document.getElementById('statTotal').innerText = data.total;
+                document.getElementById('statVehicle').innerText = data.vehicle.toUpperCase();
+                document.getElementById('statSpeed').innerText = data.speed;
+                document.getElementById('statOverspeed').innerText = data.overspeed;
+
+                // Update status badge
+                const statusBadge = document.getElementById('speedStatusBadge');
+                if (data.speed > 20) {
+                    statusBadge.innerHTML = `<span class="badge badge-danger">🚨 Overspeed</span>`;
+                    document.getElementById('latestSpeedCard').style.borderColor = 'rgba(239, 68, 68, 0.4)';
+                } else {
+                    statusBadge.innerHTML = `<span class="badge badge-success">✅ Normal</span>`;
+                    document.getElementById('latestSpeedCard').style.borderColor = 'var(--card-border)';
+                }
+
+                // Update Doughnut Chart
+                if (ratioChart) {
+                    ratioChart.data.datasets[0].data = [data.normal, data.overspeed];
+                    ratioChart.update();
+                }
+            } catch (err) {
+                console.error("Error fetching stats:", err);
+            }
+        }
+
+        async function fetchRecentLogs() {
+            try {
+                const response = await fetch('/recent?limit=10');
+                if (!response.ok) return;
+                const data = await response.json();
+
+                if (data.length === 0) return;
+
+                // Update Table Logs
+                const tbody = document.getElementById('logTableBody');
+                tbody.innerHTML = '';
+
+                data.forEach((item, index) => {
+                    const row = document.createElement('tr');
+                    const isOverspeed = item.speed > 20;
+
+                    row.innerHTML = `
+                        <td>#${item.id}</td>
+                        <td style="font-weight: 600; text-transform: uppercase;">${item.vehicle_type}</td>
+                        <td style="font-family: monospace; font-size: 15px;">${item.speed} km/h</td>
+                        <td>
+                            ${isOverspeed 
+                                ? '<span class="badge badge-danger">🚨 Overspeed</span>' 
+                                : '<span class="badge badge-success">✅ Normal</span>'}
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                // Update Line Chart (Chronological order)
+                if (speedChart) {
+                    const labels = data.map(item => `Log #${item.id}`);
+                    const speeds = data.map(item => item.speed);
+
+                    speedChart.data.labels = labels;
+                    speedChart.data.datasets[0].data = speeds;
+                    
+                    // Highlight overspeed colors in line chart dynamic line bounds
+                    speedChart.update();
+                }
+            } catch (err) {
+                console.error("Error fetching logs:", err);
+            }
+        }
+
+        // Export Excel trigger
+        function exportData() {
+            window.location.href = '/export';
+        }
+
+        // Init and start periodic polling
+        initCharts();
+        fetchStats();
+        fetchRecentLogs();
+
+        setInterval(fetchStats, 1000);
+        setInterval(fetchRecentLogs, 1000);
+
+    </script>
+</body>
+</html>
